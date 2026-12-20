@@ -1,0 +1,11 @@
+/client_esp32/.pio
+/client_esp32/managed_components
+/client_esp32/.git
+/client_esp32/.idea
+/server/.idea
+/server/build
+/server/.gradle
+/server/.idea
+/server/out
+/server/run/jte-classes
+/server/run/data

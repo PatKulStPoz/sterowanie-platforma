@@ -1,0 +1,232 @@
+html {
+    background-color: bisque;
+}
+
+.box {
+    background-color: white;
+    padding: 1px 5px;
+}
+
+.graphs {
+    margin-bottom: 5px;
+}
+
+#main_container {
+    padding: 10px 1em;
+}
+
+#main-index {
+    background-color: white;
+    max-width: 1500px;
+    padding: 5px 5px;
+    margin-left: auto;
+    margin-right: auto;
+    margin-bottom: 5px;
+}
+
+.index_list_top {
+    display: flex;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    flex-direction: column;
+    align-items: baseline;
+}
+
+.index_list_entry, .index_list_header {
+    display: flex;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    flex-direction: row;
+    align-items: baseline;
+    width: calc(100% - 10px);
+    font-size: 1.1em;
+    padding: 5px 5px;
+}
+
+.index_list_entry:nth-of-type(odd) {
+    background-color: #f2f2f2;
+}
+
+.index_list_entry:hover {
+    background-color: #CCCCFF;
+}
+
+.index_list_entry > div, .index_list_header > div {
+    flex: 10 1 0px;
+    justify-content: center;
+    display: flex;
+    border-right-color: gray;
+    border-right-style: solid;
+    border-right-width: 2px;
+}
+
+.index_list_entry {
+    color: black;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.index_list_header {
+    border-bottom-color: gray;
+    border-bottom-style: dashed;
+    border-bottom-width: 2px;
+}
+
+.index_list_entry > div:last-child, .index_list_header > div:last-child {
+    border-right-style: none;
+}
+
+#header {
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    align-content: center;
+    flex-wrap: wrap;
+    flex-direction: row;
+}
+
+#header > #title {
+    font-size: 2.5em;
+}
+
+#header > #websocket {
+    font-size: 1.2em;
+}
+
+#terminal_window {
+    display: block;
+    height: 500px;
+    background: black;
+    color: white;
+    overflow-y: scroll;
+    justify-content: end;
+    flex: 100;
+}
+
+#terminal > span {
+    margin-top: 2px;
+    white-space: pre-wrap;
+}
+
+#terminal_box {
+    flex-basis: 0;
+    flex-grow: 1;
+    padding: 10px;
+    max-width: 900px;
+}
+
+#terminal {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-content: flex-start;
+    justify-content: flex-end;
+    padding: 5px;
+    min-width: 200px;
+    flex-grow: 100;
+}
+
+#terminal_send {
+    margin-top: 5px;
+    display: flex;
+}
+
+#terminal_input {
+    flex-grow: 100;
+    margin-right: 5px;
+}
+
+#buttons {
+    min-width: 150px;
+    max-width: 600px;
+    display: flex;
+    padding: 5px;
+    flex-direction: column;
+    flex-wrap: wrap;
+    justify-content: space-evenly;
+    align-items: center;
+    flex: 1;
+}
+
+#buttons > div {
+    display: flex;
+    padding: 5px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-evenly;
+    align-items: center;
+    flex: 1;
+}
+
+#buttons > hr {
+    width: 100%;
+}
+
+#buttons > div > button {
+    margin: 2px;
+}
+
+.selected {
+    background-color: #c7c7ff;
+}
+
+.drive_item {
+    width: auto;
+    margin-bottom: 10px;
+    width: 100%;
+    display: flex;
+}
+
+.animated_wheel {
+    height: 64px;
+    width: 64px;
+    min-height: 64px;
+    min-width: 64px;
+    background: #ffffff;
+    background: linear-gradient(#000000, #888);
+    border-radius: 100%;
+    transition: transform 1000ms linear;
+    transform: rotate(0deg);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 5px;
+}
+
+.animated_wheel > .point {
+    height: 12px;
+    width: 12px;
+    display: block;
+    position: absolute;
+    background: red;
+    border-radius: 100%;
+    transform: translate(26px, 0px);
+}
+
+.animated_wheel > .point:nth-child(1) {
+    background: green;
+    transform: translate(-26px, 0px);
+}
+
+.animated_wheel > .point:nth-child(2) {
+    background: blue;
+    transform: translate(0, -26px);
+}
+
+.animated_wheel > .point:nth-child(3) {
+    background: yellow;
+    transform: translate(0, 26px);
+}
+
+#center_holder {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-evenly;
+}
+
+#center_holder > div {
+    margin: 10px;
+}
