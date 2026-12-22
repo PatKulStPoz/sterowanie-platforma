@@ -20,7 +20,11 @@ public class PlatformServer {
             while (!socketServer.isClosed()) {
                 try {
                     var connection = new PlatformConnection(socketServer.accept(), CONNECTIONS::remove);
-                    new Thread(connection::socketLoop).start();
+                    var t = new Thread(connection::socketLoop) {
+
+                    };
+                    connection.setThread(t);
+                    t.start();
                     CONNECTIONS.add(connection);
                 } catch (Throwable _) {
 

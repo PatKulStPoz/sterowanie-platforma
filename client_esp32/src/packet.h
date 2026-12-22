@@ -31,6 +31,12 @@ public:
         this->head += sizeof(uint16_t);
     }
 
+    void write_double(double value) {
+        uint64_t val;
+        memcpy(&val, &value, sizeof(uint64_t));
+        write_64be(val);
+    }
+
     void write_str_c(const char* str) {
         size_t len = strlen(str);
         this->write_16be(len);

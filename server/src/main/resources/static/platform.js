@@ -3,6 +3,7 @@ const ws = new WebSocket("/api/platform/" + window.uuid + "/ws");
 const statusElement = document.getElementById("status");
 const pingElement = document.getElementById("ping");
 const lastPingTimeElement = document.getElementById("last_ping_time");
+const currentValuesElement = document.getElementById("current_values");
 const chartsElement = document.getElementById("graphs");
 const term = document.getElementById("terminal");
 const termWind = document.getElementById("terminal_window")
@@ -108,104 +109,117 @@ ws.onmessage = (ctx) => {
     } else if (obj.type === 'config') {
         dataHolder.clear();
         chartsElement.innerHTML = "";
+        currentValuesElement.innerHTML = "";
 
         for (const conf of obj.entries) {
-            if (conf.type !== "NUMERIC") {
-                continue;
+            let chart = null;
+            const dataElement = document.createElement("span");
+
+            {
+                dataElement.textContent = "---";
+
+                const wrap = document.createElement("div");
+
+                const name = document.createElement("strong");
+                name.textContent = conf.name;
+                wrap.append(name, ": ", dataElement, " " + conf.unit)
+                currentValuesElement.appendChild(wrap);
             }
 
-            const div = document.createElement("div");
-            div.classList.add("box")
-            div.classList.add("graphs")
-            chartsElement.append(div)
+            if (conf.type === "NUMERIC") {
+                const div = document.createElement("div");
+                div.classList.add("box")
+                div.classList.add("graphs")
+                chartsElement.append(div)
 
-            const canvas = document.createElement("canvas");
-            canvas.id = "chart_" + conf.id;
-            canvas.width = 800
-            canvas.height = 500
+                const canvas = document.createElement("canvas");
+                canvas.id = "chart_" + conf.id;
+                canvas.width = 800
+                canvas.height = 500
 
-            div.appendChild(canvas)
+                div.appendChild(canvas)
 
-            const chart = new Chart(canvas, {
-                type: 'line',
-                data: {
-                    //labels: [],
-                    datasets: [{data: []}]
-                },
-                options: {
-                    responsive: true,
-                    scales: {
-                        x: {
-                            title: {
-                                display: true,
-                                text: 'Czas'
-                            },
-                            type: 'time',
-                            time: {
-                                displayFormats: {
-                                    millisecond: 'HH:mm:ss.SSSS',
-                                    second: 'HH:mm:ss',
-                                    minute: 'HH:mm',
-                                    hour: 'HH:mm',
-                                    day: 'dd.MM HH:mm',
-                                    month: 'yyyy.dd.MM HH:mm'
-                                }
-                            },
-                            bounds: 'ticks'
-                        },
-                        y: {
-                            title: {
-                                display: true,
-                                text: 'Wartość (' +conf.unit + ')'
-                            }
-                        }
+                chart = new Chart(canvas, {
+                    type: 'line',
+                    data: {
+                        //labels: [],
+                        datasets: [{data: []}]
                     },
-                    plugins: {
-                        title: {
-                            display: true,
-                            text: conf.name
-                        },
-                        legend: {
-                            display: false
-                        },
-                        zoom: {
-                            zoom: {
-                                wheel: {
-                                    enabled: true,
+                    options: {
+                        responsive: true,
+                        scales: {
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: 'Czas'
                                 },
-                                pinch: {
+                                type: 'time',
+                                time: {
+                                    displayFormats: {
+                                        millisecond: 'HH:mm:ss.SSSS',
+                                        second: 'HH:mm:ss',
+                                        minute: 'HH:mm',
+                                        hour: 'HH:mm',
+                                        day: 'dd.MM HH:mm',
+                                        month: 'yyyy.dd.MM HH:mm'
+                                    }
+                                },
+                                bounds: 'ticks'
+                            },
+                            y: {
+                                title: {
+                                    display: true,
+                                    text: 'Wartość (' +conf.unit + ')'
+                                }
+                            }
+                        },
+                        plugins: {
+                            title: {
+                                display: true,
+                                text: conf.name
+                            },
+                            legend: {
+                                display: false
+                            },
+                            zoom: {
+                                zoom: {
+                                    wheel: {
+                                        enabled: true,
+                                    },
+                                    pinch: {
+                                        enabled: true
+                                    },
+                                    mode: 'xy',
+                                    limits: {
+                                        x: {min: 'original', max: 'original', minRange: 60 * 1000},
+                                    }
+                                },
+                                pan: {
                                     enabled: true
                                 },
-                                mode: 'x',
                                 limits: {
-                                    x: {min: 'original', max: 'original', minRange: 60 * 1000},
-                                }
-                            },
-                            pan: {
-                                enabled: true
-                            },
-                            limits: {
-                                x: {
-                                    minRange: 60 / (conf.updateRateMs / 1000)
+                                    x: {
+                                        minRange: 60 / (conf.updateRateMs / 1000)
+                                    }
                                 }
                             }
                         }
                     }
-                }
-            });
+                });
 
 
-            const resetButton = document.createElement("button");
-            resetButton.textContent = "Reset Zoom"
-            resetButton.addEventListener("click", () => {
-                chart.resetZoom();
-            })
+                const resetButton = document.createElement("button");
+                resetButton.textContent = "Reset Zoom"
+                resetButton.addEventListener("click", () => {
+                    chart.resetZoom();
+                })
 
-            div.appendChild(resetButton);
+                div.appendChild(resetButton);
+            }
 
             const data = {
                 config: conf,
-                html: canvas,
+                dataElement: dataElement,
                 chart: chart
             }
             console.log(data)
@@ -216,9 +230,12 @@ ws.onmessage = (ctx) => {
         for (const id in obj.values) {
             const data = dataHolder.get(id);
             if (data != null) {
-                data.chart.data.datasets[0].data.push({x: time, y: Number(obj.values[id]) });
-                //data.chart.pan({x: -data.chart.scales.x.width / data.chart.scales.x.ticks.length});
-                data.chart.update();
+                data.dataElement.textContent = data.config.type == "NUMERIC" ? Number(obj.values[id]).toFixed(2) : obj.values[id];
+                if (data.chart) {
+                    data.chart.data.datasets[0].data.push({x: time, y: Number(obj.values[id])});
+                    //data.chart.pan({x: -data.chart.scales.x.width / data.chart.scales.x.ticks.length});
+                    data.chart.update();
+                }
             }
         }
     } else if (obj.type === 'data_initial') {
@@ -227,13 +244,18 @@ ws.onmessage = (ctx) => {
             for (const id in entry.values) {
                 const data = dataHolder.get(id);
                 if (data != null) {
-                    data.chart.data.datasets[0].data.push({x: time, y: Number(obj.values[id])});
+                    data.dataElement.textContent = data.config.type == "NUMERIC" ? Number(obj.values[id]).toFixed(2) : obj.values[id];
+                    if (data.chart) {
+                        data.chart.data.datasets[0].data.push({x: time, y: Number(obj.values[id])});
+                    }
                 }
             }
         }
 
         for (const data of dataHolder.values()) {
-            data.chart.update();
+            if (data.chart) {
+                data.chart.update();
+            }
             //data.chart.pan({x: -99999999999 });
         }
     }

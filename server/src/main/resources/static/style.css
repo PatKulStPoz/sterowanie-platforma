@@ -137,6 +137,10 @@ html {
     margin-right: 5px;
 }
 
+#current_values {
+    padding: 10px;
+}
+
 #buttons {
     min-width: 150px;
     max-width: 600px;
@@ -148,6 +152,7 @@ html {
     align-items: center;
     flex: 1;
 }
+
 
 #buttons > div {
     display: flex;

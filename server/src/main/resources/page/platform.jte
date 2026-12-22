@@ -16,6 +16,8 @@
         <span id="websocket">Status: <span id="status">${platform.status()}</span></span>
     </div>
     <div id="center_holder">
+        <div class="box" id="current_values">
+        </div>
         <div class="box" id="buttons">
             <div>
                 <button type="button" onclick="k = ''; buttonSelect(this, 'wheel_selector')" class="wheel_selector selected" >Oba koła</button>

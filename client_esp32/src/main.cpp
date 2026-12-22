@@ -13,6 +13,8 @@
 #include <byteswap.h>
 #include "esp_timer.h"
 #include "i2c_bus.h"
+#include "esp_netif.h"
+#include "esp_sntp.h"
 
 #include "datastorage.h"
 #include "packet.h"
@@ -21,6 +23,7 @@
 #include "utils.h"
 #include "wifi.h"
 #include "bme280_handler.h"
+#include "protocol.h"
 
 static void try_receive(const char *tag, const int sock, PacketReader &reader) {
     int len = 0;
@@ -79,6 +82,8 @@ static void sendAndClear(int sock, PacketWriter &writer) {
 
 static i2c_bus_handle_t i2c_bus = nullptr;
 
+static const char* STOP_COMMAND = "stop;setbrake 1\n";
+
 extern "C" void app_main(void) {
     //Initialize NVS
     esp_err_t ret = nvs_flash_init();
@@ -121,15 +126,17 @@ extern "C" void app_main(void) {
         // Configure UART parameters
         ESP_ERROR_CHECK(uart_param_config(PIN_PLATFORM_UART_ID, &uart_config));
         ESP_ERROR_CHECK(uart_set_pin(PIN_PLATFORM_UART_ID, PIN_PLATFORM_UART_TX, PIN_PLATFORM_UART_RX, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE));
+
+        uart_write_bytes(PIN_PLATFORM_UART_ID, STOP_COMMAND, strlen(STOP_COMMAND));
     }
     plat_bme280_init(i2c_bus);
 
 
 	// Todo: Musi być konfigurowalne
     PConfig config {
-        .wifi_ssid = "Platforma",
-        .wifi_password = "Platforma2026",
-        .server_address = "192.168.0.200",
+        .wifi_ssid = "-----",
+        .wifi_password = "-----",
+        .server_address = "pc.local",
         .server_port = 7071,
         .uuid = "4196161c-2aac-4c67-a730-6c04f645ea8c",
     };
@@ -141,86 +148,90 @@ extern "C" void app_main(void) {
 
     PacketReader reader;
     PacketWriter writer;
-    int addr_family = 0;
-    int ip_protocol = 0;
 
     const char* TAG = "connect";
 
     while (1) {
-        struct sockaddr_in dest_addr;
-        inet_pton(AF_INET, config.server_address, &dest_addr.sin_addr);
-        dest_addr.sin_family = AF_INET;
-        dest_addr.sin_port = htons(config.server_port);
-        addr_family = AF_INET;
-        ip_protocol = IPPROTO_IP;
+        sockaddr dest_addr;
 
-        int sock =  socket(addr_family, SOCK_STREAM, ip_protocol);
+        {
+            addrinfo hints = {};
+            memset(&hints, 0, sizeof(addrinfo));
+
+            hints.ai_family = AF_UNSPEC;
+            hints.ai_socktype = SOCK_STREAM;
+
+            itoa(config.server_port, strBuf, 10);
+
+            addrinfo *res;
+            int err = getaddrinfo(config.server_address, strBuf, &hints, &res);
+            if (err != 0) {
+                ESP_LOGE(TAG, "DNS lookup failed: %s", err);
+                return;
+            }
+            memcpy(&dest_addr, res->ai_addr, res->ai_addrlen);
+
+            freeaddrinfo(res);
+        }
+
+        int sock =  socket(AF_INET, SOCK_STREAM, IPPROTO_IP);
         if (sock < 0) {
             ESP_LOGE(TAG, "Unable to create socket: errno %d", errno);
             break;
         }
         ESP_LOGI(TAG, "Socket created, connecting to %s:%d", config.server_address, config.server_port);
 
-        int err = connect(sock, (struct sockaddr *)&dest_addr, sizeof(dest_addr));
+        int err = connect(sock, &dest_addr, sizeof(dest_addr));
         if (err != 0) {
             ESP_LOGE(TAG, "Socket unable to connect: errno %d", errno);
             break;
         }
         ESP_LOGI(TAG, "Successfully connected");
 
+        // Wyłącza "Nagle Algorithm", jako iż możeon generować dodatkowe opóźnienia.
+        int flag = 1;
+        setsockopt(sock, IPPROTO_TCP, TCP_NODELAY, &flag, sizeof(flag));
+        if (fcntl(sock, F_SETFL, O_NONBLOCK) != 0) {
+            return;
+        }
+
         writer.reset();
+        writer.write_32be(0x506C6174);
+        writer.write_16be(1);
+
         writer.write_64be(id.mostSigBits);
         writer.write_64be(id.leastSigBits);
-        writer.updateLength();
         sendAndClear(sock, writer);
 
-        /*
-        writer.write_str_c("test_data");
-        writer.write_str_c("Test Data");
-        writer.write_str_c("Celcius");
-        writer.write_32be(1000);
-        writer.write(1);
-        */
-
-        writer.write_str_c("temperature");
-        writer.write_str_c("Temperatura");
-        writer.write_str_c("Celcius");
-        writer.write_32be(5000);
-        writer.write(1);
-
-        writer.write_str_c("pressure");
-        writer.write_str_c("Ciśnienie");
-        writer.write_str_c("hPa");
-        writer.write_32be(5000);
-        writer.write(1);
-
-        writer.write_str_c("humidity");
-        writer.write_str_c("Wilgotność");
-        writer.write_str_c("%");
-        writer.write_32be(5000);
-        writer.write(1);
-
-        writer.write_16be(0);
+        plat_bme280_writeDataDeclarations(writer);
+        writer.write_16be(0xFFFF);
 
         writer.updateLength();
         sendAndClear(sock, writer);
-
 
         uint64_t lastPingTime = 0;
 
-        int64_t timeUntilTestData = esp_timer_get_time() + 500000; // Time since boot in microseconds
+        timeval tv = {};
+        gettimeofday(&tv, nullptr);
+
+
+        uint64_t timeUntilTestData = tv.tv_sec * 1000 + tv.tv_usec / 1000 + 5000; // Time since boot in microseconds
+        uint64_t timeSincePing = tv.tv_sec * 1000 + tv.tv_usec / 1000; // Time since boot in microseconds
 
         uint16_t commandId = 0;
 
+
         while (1) {
-            int64_t time = esp_timer_get_time();
+            gettimeofday(&tv, nullptr);
+            int64_t time = tv.tv_sec * 1000 + tv.tv_usec / 1000;
+
             if (timeUntilTestData < time) {
-                timeUntilTestData = time + 500000;
-                writer.write(2);
+                timeUntilTestData = time + 5000;
+                writeDataHeader(writer);
 
                 plat_bme280_writeData(writer, strBuf);
 
-                writer.write_16be(0);
+                writeDataEnd(writer);
 
                 sendAndClear(sock, writer);
             }
@@ -233,9 +244,7 @@ extern "C" void app_main(void) {
                 if (length > 0) {
                     printf("Received answer %d '%s'\n", commandId, strBuf);
 
-                    writer.write(1);
-                    writer.write_16be(commandId);
-                    writer.write_str_c(strBuf);
+                    writeCommand(writer, commandId, strBuf);
                     sendAndClear(sock, writer);
                 }
             }
@@ -247,17 +256,23 @@ extern "C" void app_main(void) {
                 break;
             }
 
+            if (time - timeSincePing > 6000) {
+                printf("Timeout! Time: %lld, Last heartbeat: %lld \n", time, timeSincePing);
+                break;
+            }
+
             if (reader.readable) {
                 uint8_t packetId = reader.read();
 
                 if (packetId == 0) {
-                    uint64_t time = reader.read_64be();
-                    writer.write(0);
-                    writer.write_64be(time);
+                    uint64_t remoteTime = reader.read_64be();
+                    writePing(writer, remoteTime);
                     sendAndClear(sock, writer); // Pong
 
-                    printf("Received ping after %llu ms!\n", time - lastPingTime);
-                    lastPingTime = time;
+                    timeSincePing = tv.tv_sec * 1000 + tv.tv_usec / 1000;
+
+                    printf("Received ping after %llu ms!\n", remoteTime - lastPingTime);
+                    lastPingTime = remoteTime;
                 } else if (packetId == 1) {
                     commandId = reader.read_16be();
                     reader.read_str_c(strBuf);
@@ -273,6 +288,8 @@ extern "C" void app_main(void) {
         }
 
         if (sock != -1) {
+            uart_write_bytes(PIN_PLATFORM_UART_ID, STOP_COMMAND, strlen(STOP_COMMAND));
+
             ESP_LOGE(TAG, "Shutting down socket and restarting...");
             shutdown(sock, 0);
             close(sock);

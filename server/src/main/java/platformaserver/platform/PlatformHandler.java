@@ -77,7 +77,7 @@ public class PlatformHandler {
         this.platform.ping = ping;
         this.platform.lastPingTime = lastPingTime;
 
-        for (var user : this.watchingUsers) {
+        for (var user : List.copyOf(this.watchingUsers)) {
             user.sendStatusUpdate(this.platform);
         }
     }
@@ -86,7 +86,7 @@ public class PlatformHandler {
         this.connection = connection;
         if (connection != null) {
             if (this.receivedData != null) {
-                this.receivedData.save();
+                this.receivedData.finish(Instant.now()).save();
             }
 
             this.receivedData = new ReceivedData(this.data().uuid(), Instant.now(), connection.providedData());
@@ -101,7 +101,7 @@ public class PlatformHandler {
             }
         } else {
             if (this.receivedData != null) {
-                this.receivedData.save();
+                this.receivedData.finish(Instant.now()).save();
             }
 
             this.receivedData = null;
@@ -150,7 +150,7 @@ public class PlatformHandler {
         this.watchingUsers.clear();
         this.controllingUser = null;
         if (this.receivedData != null) {
-            this.receivedData.save();
+            this.receivedData.finish(Instant.now()).save();
             this.receivedData = null;
         }
     }
@@ -161,7 +161,7 @@ public class PlatformHandler {
         }
     }
 
-    public void handleReceivedData(Instant now, Map<String, String> value) {
+    public void handleReceivedData(Instant now, Map<String, Object> value) {
         for (var user : this.watchingUsers) {
             user.sendTimedData(now, value);
         }

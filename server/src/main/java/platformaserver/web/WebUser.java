@@ -75,15 +75,8 @@ public class WebUser {
         });
     }
 
-    public void sendTimedData(Instant now, Map<String, String> value) {
-        this.send("data", obj -> {
-            obj.addProperty("at", now.toString());
-            var valueMap = new JsonObject();
-            for (var key : value.keySet()) {
-                valueMap.addProperty(key, value.get(key));
-            }
-            obj.add("values", valueMap);
-        });
+    public void sendTimedData(Instant now, Map<String, Object> value) {
+        this.send("data", obj -> writeDataObject(obj, now, value));
     }
 
     private void send(String type, Consumer<JsonObject> objectConsumer) {
@@ -101,18 +94,26 @@ public class WebUser {
                 var arr = new JsonArray();
                 data.forEach((now, value) -> {
                     var obj = new JsonObject();
-                    obj.addProperty("at", now.toString());
-                    var valueMap = new JsonObject();
-                    for (var key : value.keySet()) {
-                        valueMap.addProperty(key, value.get(key));
-                    }
-                    obj.add("values", valueMap);
+                    writeDataObject(obj, now, value);
                     arr.add(obj);
                 });
 
                 base.add("values", arr);
             });
         }
+    }
+
+    private static void writeDataObject(JsonObject obj, Instant now, Map<String, Object> value) {
+        obj.addProperty("at", now.toString());
+        var valueMap = new JsonObject();
+        for (var key : value.keySet()) {
+            switch(value.get(key)) {
+                case Number val -> valueMap.addProperty(key, val);
+                case String val -> valueMap.addProperty(key, val);
+                default -> valueMap.addProperty(key, value.get(key).toString());
+            };
+        }
+        obj.add("values", valueMap);
     }
 
     public void disconnect() {
